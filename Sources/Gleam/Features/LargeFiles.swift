@@ -45,7 +45,8 @@ final class LargeFilesModel: ObservableObject {
     var matching: [FileItem] { files.filter { matches($0, ignoringKind: true) } }
     var visible: [FileItem] { files.filter { matches($0) } }
     var total: Int64 { matching.reduce(0) { $0 + $1.size } }
-    var selection: [FileItem] { matching.filter(\.selected) }
+    /// Only what's on screen: ticked files hidden by the kind filter are never removed.
+    var selection: [FileItem] { visible.filter(\.selected) }
     var selectionSize: Int64 { selection.reduce(0) { $0 + $1.size } }
 
     func binding(_ id: URL) -> Binding<FileItem> {

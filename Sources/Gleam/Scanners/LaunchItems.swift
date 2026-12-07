@@ -70,7 +70,9 @@ enum LaunchItems {
         let target = shellQuote("\(domain)/\(item.label)")
         let path = shellQuote(item.url.path)
         let command = enabled
-            ? "/bin/launchctl enable \(target); /bin/launchctl bootstrap \(domain) \(path) 2>/dev/null; true"
+            // bootstrap fails harmlessly when the item is already loaded, so check
+            // the result by asking launchctl whether the item is now loaded.
+            ? "/bin/launchctl enable \(target); /bin/launchctl bootstrap \(domain) \(path) 2>/dev/null; /bin/launchctl print \(target) >/dev/null 2>&1 || { echo 'It could not be started.'; false; }"
             : "/bin/launchctl bootout \(domain) \(path) 2>/dev/null; /bin/launchctl disable \(target)"
         let r = item.scope == .daemon ? Shell.runAsAdmin(command) : Shell.run(command)
         return r.status == 0 ? nil : (r.output.isEmpty ? "launchctl exited with \(r.status)" : r.output)

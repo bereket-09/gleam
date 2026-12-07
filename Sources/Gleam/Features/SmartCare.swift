@@ -60,8 +60,20 @@ struct SmartCareView: View {
     @ObservedObject var apps: UninstallerModel
     @ObservedObject var perf: PerformanceModel
     @EnvironmentObject private var store: AppStore
+    @State private var confirmPermanent = false
 
     var body: some View {
+        content
+            .alert("Delete permanently?", isPresented: $confirmPermanent) {
+                Button("Run", role: .destructive) { model.run() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Items already in the Trash — and everything else when “Move to Trash” is off in Settings — are deleted for good. This can't be undone.")
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch model.phase {
         case .idle:
             ModuleHero(module: .smartCare) { model.scan() }
@@ -109,7 +121,10 @@ struct SmartCareView: View {
             Spacer(minLength: 8)
             ActionFooter(info: "\(junk.selectedTotal.bytes) of junk to remove", buttonTitle: "Run",
                          enabled: junk.selectedTotal > 0,
-                         note: Remover.prefersTrash ? "Goes to the Trash first" : "Deleted permanently") { model.run() }
+                         note: !Remover.prefersTrash ? "Deleted permanently"
+                             : junk.needsPermanentConfirm ? "Trash Bin is emptied for good" : "Goes to the Trash first") {
+                if junk.needsPermanentConfirm { confirmPermanent = true } else { model.run() }
+            }
         }
     }
 }

@@ -57,29 +57,43 @@ enum AppScanner {
     private static let nameMatchFolders: Set<String> = ["Application Support", "Caches", "Logs"]
 
     /// Support files the app left in ~/Library, matched by bundle ID (or by
-    /// exact app name in a few folders). Files that belong to another
-    /// installed app with a longer bundle ID (Chrome vs Chrome Canary) are left alone.
+    /// exact app name in a few folders). `otherIDs` are the bundle IDs of every
+    /// other installed app.
+    ///
+    /// - When another installed copy has the same bundle ID, nothing is returned:
+    ///   those files are still in use.
+    /// - Files of another installed app with a longer ID (Chrome vs Chrome Canary)
+    ///   are left alone.
+    /// - Only exact ID matches (`id`, `id.plist`, `id.savedState`…) start selected.
+    ///   Looser matches (`id.helper`, a folder named like the app) are listed
+    ///   unselected, because they may belong to a sibling product.
     static func leftovers(for app: InstalledApp, otherIDs: [String]) -> [FileItem] {
         let id = app.bundleID.lowercased()
         let name = app.name.lowercased()
+        let others = otherIDs.map { $0.lowercased() }
+        if !id.isEmpty, others.contains(id) { return [] }
         let useID = id.contains(".") && id.count >= 5
-        let longer = otherIDs.map { $0.lowercased() }.filter { $0 != id && $0.hasPrefix(id + ".") }
+        let longer = others.filter { $0.hasPrefix(id + ".") }
+        let exactNames: Set<String> = [id, id + ".plist", id + ".savedstate", id + ".binarycookies"]
         func matches(_ n: String, _ candidate: String) -> Bool {
             n == candidate || n.hasPrefix(candidate + ".") || n.hasSuffix("." + candidate) || n.contains("." + candidate + ".")
         }
         let library = FileScan.home.appendingPathComponent("Library")
-        var found: [URL] = []
+        var found: [(url: URL, exact: Bool)] = []
         for folder in libraryFolders {
             for url in FileScan.children(of: library.appendingPathComponent(folder)) {
                 let n = url.lastPathComponent.lowercased()
-                var hit = useID && matches(n, id) && !longer.contains { matches(n, $0) }
-                if !hit, nameMatchFolders.contains(folder), name.count >= 3 { hit = n == name }
-                if hit { found.append(url) }
+                if useID && matches(n, id) && !longer.contains(where: { matches(n, $0) }) {
+                    found.append((url, exactNames.contains(n)))
+                } else if nameMatchFolders.contains(folder), name.count >= 3, n == name {
+                    found.append((url, false))
+                }
             }
         }
-        let sizes = FileScan.sizes(of: found)
-        return zip(found, sizes).map { url, size in
-            FileItem(url: url, name: url.lastPathComponent, detail: url.deletingLastPathComponent().tildePath, size: size)
+        let sizes = FileScan.sizes(of: found.map(\.url))
+        return zip(found, sizes).map { hit, size in
+            FileItem(url: hit.url, name: hit.url.lastPathComponent, detail: hit.url.deletingLastPathComponent().tildePath,
+                     size: size, selected: hit.exact)
         }.sorted { $0.size > $1.size }
     }
 }

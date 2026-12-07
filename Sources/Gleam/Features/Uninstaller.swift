@@ -74,7 +74,7 @@ final class UninstallerModel: ObservableObject {
         leftovers = []
         guard let app else { return }
         loadingLeftovers = true
-        let others = apps.map(\.bundleID)
+        let others = apps.filter { $0.url != app.url }.map(\.bundleID)
         Task {
             let found = await offMain { AppScanner.leftovers(for: app, otherIDs: others) }
             guard selection == app.url else { return }
@@ -90,14 +90,26 @@ final class UninstallerModel: ObservableObject {
         Task {
             phase = .working
             status = removeApp ? "Uninstalling \(app.name)…" : "Resetting \(app.name)…"
+            // Quit the app first and wait for it: removing its data while it
+            // runs (or sits on a save dialog) can corrupt it.
             let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID)
             if !running.isEmpty {
                 running.forEach { $0.terminate() }
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                for _ in 0..<20 where running.contains(where: { !$0.isTerminated }) {
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                }
+                if running.contains(where: { !$0.isTerminated }) {
+                    result = RemovalResult(failures: ["\(app.name) is still running. Quit it, then try again."])
+                    headline = "\(app.name) wasn't changed"
+                    phase = .done
+                    return
+                }
             }
-            var r = await offMain { Remover.remove(files) }
+            var r = RemovalResult()
             if removeApp {
                 do {
+                    // Remove the app first: if that fails (for example the password
+                    // prompt is cancelled), its data is left alone too.
                     // Finder's recycle asks for a password when the app belongs to root.
                     _ = try await NSWorkspace.shared.recycle([app.url])
                     r.freed += app.size ?? 0
@@ -107,6 +119,9 @@ final class UninstallerModel: ObservableObject {
                 } catch {
                     r.failures.append("\(app.name): \(error.localizedDescription)")
                 }
+            }
+            if !removeApp || r.removed.contains(app.url) {
+                r.merge(await offMain { Remover.remove(files) })
             }
             result = r
             if r.removed.contains(app.url) {

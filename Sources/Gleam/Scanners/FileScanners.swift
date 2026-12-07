@@ -82,7 +82,8 @@ enum DuplicateFinder {
             let bucket = buckets[i]
             report.post("Comparing " + bucket.urls[0].lastPathComponent)
             for quick in group(bucket.urls, by: { digest($0, partial: true) }) where quick.count > 1 {
-                let exact = bucket.size <= 131_072 ? [quick] : group(quick, by: { digest($0, partial: false) })
+                // The quick digest covers the whole file only up to 64 KB.
+                let exact = bucket.size <= 65_536 ? [quick] : group(quick, by: { digest($0, partial: false) })
                 for set in exact where set.count > 1 {
                     let g = makeGroup(set, size: bucket.size)
                     groups.mutate { $0.append(g) }

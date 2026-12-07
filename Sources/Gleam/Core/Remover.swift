@@ -26,19 +26,34 @@ enum Remover {
 
     static var trashURL: URL { FileScan.home.appendingPathComponent(".Trash") }
 
+    /// Folders whose contents are never removed, at any depth: keychains,
+    /// iCloud Drive, mail, messages, contacts, calendars, SSH and GPG keys.
+    private static let deniedTrees = [
+        "/Library/Keychains", "/Library/Mobile Documents", "/Library/Mail", "/Library/Messages",
+        "/Library/Application Support/AddressBook", "/Library/Calendars", "/Library/Accounts",
+        "/Library/CloudStorage", "/.ssh", "/.gnupg",
+    ]
+
     static func isSafe(_ url: URL) -> Bool {
-        let home = FileScan.home.standardizedFileURL.path
-        let path = url.standardizedFileURL.path
+        let home = FileScan.home.resolvingSymlinksInPath().standardizedFileURL.path.lowercased()
+        // Resolve symbolic links in the parent folders (not the item itself, which
+        // is removed as a link), so a linked folder can't lead outside the checks.
+        // APFS is case-insensitive, so compare in lower case.
+        let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
+        let path = (parent as NSString).appendingPathComponent(url.lastPathComponent).lowercased()
         let guarded = [
             "", "/Library", "/Library/Caches", "/Library/Logs", "/Library/Application Support",
             "/Library/Preferences", "/Library/Containers", "/Library/Group Containers",
-            "/Library/Developer", "/Library/Mobile Documents", "/Documents", "/Desktop",
+            "/Library/Developer", "/Documents", "/Desktop",
             "/Downloads", "/Pictures", "/Movies", "/Music", "/Applications", "/Public", "/.Trash",
-        ].map { home + $0 }
+        ].map { home + $0.lowercased() }
         if guarded.contains(path) { return false }
+        for tree in deniedTrees.map({ home + $0.lowercased() }) where path == tree || path.hasPrefix(tree + "/") {
+            return false
+        }
         if path.hasPrefix(home + "/") { return true }
         let parts = path.split(separator: "/")
-        if parts.first == "Applications", (2...3).contains(parts.count), path.hasSuffix(".app") { return true }
+        if parts.first == "applications", (2...3).contains(parts.count), path.hasSuffix(".app") { return true }
         return false
     }
 
@@ -79,7 +94,10 @@ enum Remover {
             // Without Full Disk Access the Trash can't be read; Finder can still empty it.
             let r = Shell.exec("/usr/bin/osascript", ["-e", "tell application \"Finder\" to empty trash"])
             var result = RemovalResult()
-            if r.status != 0 { result.failures.append("Finder couldn't empty the Trash: \(r.output)") }
+            if r.status != 0 {
+                let reason = r.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                result.failures.append("Finder couldn't empty the Trash" + (reason.isEmpty ? "." : ": \(reason)"))
+            }
             return result
         }
         let items = FileScan.children(of: trashURL).map {

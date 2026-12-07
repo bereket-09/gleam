@@ -137,8 +137,10 @@ final class SpaceLensModel: ObservableObject {
             let r = await offMain { Remover.remove([item]) }
             if r.count > 0 {
                 withAnimation { entries.removeAll { $0.url == entry.url } }
+                // Parent folders' sizes changed, so drop them. Keep this folder only
+                // if it's fully measured; a half-measured list would never finish.
                 cache = [:]
-                cache[current] = entries
+                if pending == 0 { cache[current] = entries }
             }
             if let failure = r.failures.first { error = failure }
         }

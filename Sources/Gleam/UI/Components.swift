@@ -307,18 +307,26 @@ struct EmptyTrashButton: View {
     @State private var confirm = false
     @State private var working = false
     @State private var freed: Int64?
+    @State private var failure: String?
+
+    private var label: String {
+        if let failure { return failure }
+        guard let freed else { return "Empty Trash" }
+        return freed > 0 ? "Freed \(freed.bytes)" : "Trash emptied"
+    }
 
     var body: some View {
         Button {
             confirm = true
         } label: {
             HStack(spacing: 6) {
-                if working { ProgressView().controlSize(.mini).tint(.white) } else { Image(systemName: "trash") }
-                Text(freed.map { $0 > 0 ? "Freed \($0.bytes)" : "Trash emptied" } ?? "Empty Trash")
+                if working { ProgressView().controlSize(.mini).tint(.white) } else { Image(systemName: failure == nil ? "trash" : "exclamationmark.triangle") }
+                Text(label).lineLimit(1)
             }
         }
         .buttonStyle(PillButtonStyle())
-        .disabled(working || freed != nil)
+        .help(failure ?? "")
+        .disabled(working || (freed != nil && failure == nil))
         .alert("Empty the Trash?", isPresented: $confirm) {
             Button("Empty Trash", role: .destructive) {
                 Task {
@@ -326,6 +334,8 @@ struct EmptyTrashButton: View {
                     let r = await offMain { Remover.emptyTrash() }
                     working = false
                     freed = r.freed
+                    failure = r.failures.isEmpty ? nil
+                        : r.failures.count == 1 ? r.failures[0] : "\(r.failures.count) items couldn't be deleted"
                     monitor.refreshTrash()
                 }
             }

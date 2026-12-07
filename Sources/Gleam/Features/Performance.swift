@@ -43,10 +43,19 @@ final class PerformanceModel: ObservableObject {
             let admin = chosen.filter(\.admin)
             if !admin.isEmpty {
                 status = "Waiting for your administrator password…"
-                let script = admin.map(\.command).joined(separator: "; ")
+                // One password prompt for all of them, but each task reports its own
+                // result: a failing task prints a marker instead of hiding behind the
+                // exit status of the last one.
+                let script = admin.enumerated()
+                    .map { "(\($0.element.command)) >/dev/null 2>&1 || echo GLEAM_FAILED_\($0.offset)" }
+                    .joined(separator: "; ") + "; echo GLEAM_DONE"
                 let r = await offMain { Shell.runAsAdmin(script) }
-                for task in admin { outcomes.append((task.title, r.status == 0)) }
-                if r.status != 0, r.output.contains("-128") || r.output.lowercased().contains("cancel") {
+                let words = Set(r.output.split(whereSeparator: \.isWhitespace).map(String.init))
+                let ran = words.contains("GLEAM_DONE")
+                for (i, task) in admin.enumerated() {
+                    outcomes.append((task.title, ran && !words.contains("GLEAM_FAILED_\(i)")))
+                }
+                if !ran, r.output.contains("-128") || r.output.lowercased().contains("cancel") {
                     error = "Administrator tasks were skipped because the password dialog was cancelled."
                 }
             }

@@ -63,11 +63,11 @@ final class DuplicatesModel: ObservableObject {
 
     func removeSelected() {
         guard !hasGroupWithNoCopyLeft else { return }
-        let chosen = selection
+        let snapshot = groups
         Task {
             phase = .working
-            status = "Removing \(chosen.count) copies…"
-            let r = await offMain { Remover.remove(chosen) }
+            status = "Removing \(selection.count) copies…"
+            let r = await offMain { Self.removeChecked(snapshot) }
             let removed = Set(r.removed)
             for g in groups.indices { groups[g].files.removeAll { removed.contains($0.url) } }
             groups.removeAll { $0.files.count < 2 }
@@ -75,6 +75,29 @@ final class DuplicatesModel: ObservableObject {
             result = r
             phase = .done
         }
+    }
+
+    /// Files may have changed since the scan. A group is only touched if a copy
+    /// it keeps is still there, and every copy is still the size it was.
+    nonisolated private static func removeChecked(_ groups: [DupGroup]) -> RemovalResult {
+        var result = RemovalResult()
+        for group in groups {
+            let chosen = group.files.filter(\.selected)
+            guard !chosen.isEmpty else { continue }
+            let keptStillThere = group.files.contains { !$0.selected && currentSize($0.url) == group.size }
+            let unchanged = chosen.allSatisfy { currentSize($0.url) == group.size }
+            guard keptStillThere, unchanged else {
+                result.failures.append("\(chosen[0].name): changed since the scan, skipped. Scan again.")
+                continue
+            }
+            result.merge(Remover.remove(chosen))
+        }
+        return result
+    }
+
+    nonisolated private static func currentSize(_ url: URL) -> Int64? {
+        guard let s = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else { return nil }
+        return Int64(s)
     }
 }
 
