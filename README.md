@@ -113,7 +113,7 @@ Rules live in `~/Library/Application Support/Gleam/organizer.json`, and you edit
 - **Preview first.** The Organizer lists every item, the rule that matched it, and where it will go. Nothing moves until you click Organize, and Undo puts it all back, including anything sent to the Trash.
 - **Automatic mode** is off by default and set per folder. When it's on, Gleam watches that folder while it runs (kqueue, no polling). It waits until a file has been quiet for 10 seconds, so downloads in progress are left alone, and posts one notification per run.
 - **Safe moves.** Names never clash: an existing `report.pdf` turns the new one into `report (1).pdf`. Partial downloads (`.crdownload`, `.part`, `.download`) and folders that other rules sort into are skipped. Moves stay inside your home folder and follow the same protected-folder rules as deleting.
-- The starting rules sort Downloads into Images, Documents, Books, Data, Code, Design, Archives, Installers, Audio, Video and Folders. They also file Desktop screenshots into `~/Pictures/Screenshots`, and trash installers after 30 days and archives after 60.
+- The starting rules sort Downloads into Images, Documents, Books, Data, Code, Design, Captures, 3D Models, Diagrams, Disk Images, Archives, Installers, Audio, Video and Folders. They also file Desktop screenshots into `~/Pictures/Screenshots`, and trash installers after 30 days and archives after 60.
 
 If an older `organize` LaunchAgent (`com.user.organize`) is running, the Organizer offers to turn it off, so the two don't sort the same folders. Its files are kept.
 

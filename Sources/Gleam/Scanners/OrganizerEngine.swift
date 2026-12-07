@@ -253,9 +253,14 @@ enum Organizer {
             move("Data & config", "~/Downloads", ["json", "geojson", "xml", "yaml", "yml", "toml", "sql", "db", "sqlite", "sqlite3", "parquet", "ndjson"], to: "~/Downloads/Data"),
             move("Code", "~/Downloads", ["js", "ts", "jsx", "tsx", "py", "sh", "rb", "go", "rs", "java", "c", "cpp", "h", "html", "css", "scss", "php", "swift", "kt"], to: "~/Downloads/Code"),
             move("Design", "~/Downloads", ["psd", "ai", "xd", "fig", "sketch", "eps", "indd"], to: "~/Downloads/Design"),
+            move("Packet captures", "~/Downloads", ["pcap", "pcapng", "cap", "har"], to: "~/Downloads/Captures"),
+            move("3D models", "~/Downloads", ["glb", "gltf", "obj", "fbx", "stl", "usdz", "blend"], to: "~/Downloads/3D Models"),
+            move("Diagrams", "~/Downloads", ["drawio", "mmd", "excalidraw", "puml", "vsdx"], to: "~/Downloads/Diagrams"),
+            // Disk images are kept: unlike installers, they're not trashed after 30 days.
+            move("Disk images", "~/Downloads", ["iso", "img"], to: "~/Downloads/Disk Images"),
             move("Archives", "~/Downloads", archives, to: "~/Downloads/Archives"),
             move("Installers", "~/Downloads", installers, to: "~/Downloads/Installers"),
-            move("Audio", "~/Downloads", ["mp3", "wav", "flac", "m4a", "aac", "ogg", "opus"], to: "~/Downloads/Audio"),
+            move("Audio", "~/Downloads", ["mp3", "wav", "flac", "m4a", "aac", "ogg", "opus", "caf", "aiff"], to: "~/Downloads/Audio"),
             move("Video", "~/Downloads", ["mp4", "mov", "mkv", "avi", "webm", "m4v", "flv"], to: "~/Downloads/Video"),
         ]
         // Keep folders that already sit in Downloads on purpose.
