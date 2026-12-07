@@ -70,7 +70,7 @@ It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at
 | --- | --- |
 | **Smart Care** | Runs Cleanup, Speed, Applications and Clutter scans together, then cleans the junk with one click. |
 | **System Junk** | App caches, logs, developer caches (Homebrew, npm, pnpm, Yarn, pip, Bun, Gradle, Cargo, Go, CocoaPods, JetBrains), Xcode junk (DerivedData, device support, simulator caches), **unused `node_modules`**, Mail attachments, Trash. |
-| **Performance** | Maintenance tasks (free RAM, flush DNS, reset Quick Look, rebuild Launch Services, reindex Spotlight, thin Time Machine snapshots). Turn launch agents and daemons on or off, or remove your own. |
+| **Performance** | Live memory per app (an app plus all its helpers, like Force Quit), background processes such as dev servers with their command lines, RAM breakdown, swap and memory pressure, with Quit, Force Quit and Stop. Maintenance tasks (free RAM, flush DNS, reset Quick Look, rebuild Launch Services, reindex Spotlight, thin Time Machine snapshots). Turn launch agents and daemons on or off, or remove your own. |
 | **Uninstaller** | Every app with its size and when you last opened it. Uninstall removes the app plus its leftovers in `~/Library`; Reset removes only the leftovers. |
 | **Space Lens** | A donut chart and size bars for any folder; click to drill in and remove things on the spot. |
 | **Large & Old Files** | Files over 50 MB / 100 MB / 500 MB / 1 GB, filtered by how long since you last used them and grouped by kind. |

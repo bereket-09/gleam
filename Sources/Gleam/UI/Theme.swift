@@ -63,7 +63,7 @@ enum Module: String, CaseIterable, Identifiable {
         switch self {
         case .smartCare: "One scan to clear junk, spot clutter, review apps and tune up your Mac."
         case .junk: "Clear out caches, logs, developer leftovers and the other junk your Mac collects over time."
-        case .performance: "Run maintenance tasks and decide what starts in the background."
+        case .performance: "See which apps are eating your memory, run maintenance and decide what starts in the background."
         case .uninstaller: "Remove apps completely — with the support files, caches and preferences they leave behind."
         case .spaceLens: "See what takes up space, folder by folder, and clear it out on the spot."
         case .largeFiles: "Find the big and forgotten files hiding in your home folder."
@@ -86,7 +86,7 @@ enum Module: String, CaseIterable, Identifiable {
             Feature(icon: "arrow.uturn.backward", title: "Recoverable", detail: "Everything goes to the Trash first"),
         ]
         case .performance: [
-            Feature(icon: "memorychip", title: "Free up RAM", detail: "Purge inactive memory in one click"),
+            Feature(icon: "memorychip", title: "Memory", detail: "Which apps use your RAM and swap, live"),
             Feature(icon: "wrench.and.screwdriver", title: "Maintenance tasks", detail: "Flush DNS, reindex Spotlight, rebuild Launch Services"),
             Feature(icon: "power", title: "Background items", detail: "Turn off agents you don't need"),
         ]

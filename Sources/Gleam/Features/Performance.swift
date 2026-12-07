@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 
 enum PerfTab: String, CaseIterable, Identifiable {
+    case memory = "Memory"
     case maintenance = "Maintenance"
     case background = "Background Items"
     var id: String { rawValue }
@@ -10,7 +11,8 @@ enum PerfTab: String, CaseIterable, Identifiable {
 @MainActor
 final class PerformanceModel: ObservableObject {
     @Published var phase: Phase = .idle
-    @Published var tab: PerfTab = .maintenance
+    @Published var tab: PerfTab = .memory
+    let memory = MemoryModel()
     @Published var tasks = MaintenanceTask.all
     @Published var items: [LaunchItem] = []
     @Published var status = ""
@@ -120,19 +122,31 @@ struct PerformanceView: View {
         return text
     }
 
+    private var subtitle: String {
+        switch model.tab {
+        case .memory: return "Who is using your memory right now."
+        case .maintenance: return "Routine tasks that keep macOS quick and tidy."
+        case .background: return "Agents and daemons that start on their own, from \(model.items.count) launch files."
+        }
+    }
+
     private var results: some View {
         VStack(spacing: 0) {
             ResultsHeader(title: "Performance",
-                          subtitle: model.tab == .maintenance ? "Routine tasks that keep macOS quick and tidy." : "Agents and daemons that start on their own, from \(model.items.count) launch files.") {
+                          subtitle: subtitle) {
                 HStack(spacing: 8) {
                     Picker("View", selection: $model.tab) {
                         ForEach(PerfTab.allCases) { Text($0.rawValue).tag($0) }
                     }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 280)
-                    Button("Start Over") { model.phase = .idle }.buttonStyle(PillButtonStyle())
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 340)
+                    Button("Start Over") { model.phase = .idle }.buttonStyle(PillButtonStyle()).fixedSize()
                 }
             }
-            if model.tab == .maintenance { maintenance } else { background }
+            switch model.tab {
+            case .memory: MemoryPanel(model: model.memory)
+            case .maintenance: maintenance
+            case .background: background
+            }
         }
         .alert("Something went wrong", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
