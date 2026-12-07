@@ -75,7 +75,7 @@ It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at
 | **Space Lens** | A donut chart and size bars for any folder; click to drill in and remove things on the spot. |
 | **Large & Old Files** | Files over 50 MB / 100 MB / 500 MB / 1 GB, filtered by how long since you last used them and grouped by kind. |
 | **Duplicates** | Identical files, matched by size, then a quick hash of both ends, then a full SHA-256. The oldest copy is kept automatically. |
-| **Organizer** | Sorts the top of Downloads, Desktop or any folder into subfolders by file type or name, tidies loose folders, and moves old installers and archives to the Trash. Shows every move first, can undo it, and can run by itself when new files land. |
+| **Organizer** | Sorts the top of Downloads, Desktop or any folder into subfolders by file type or name, tidies loose folders, and moves old installers and archives to the Trash. Shows every move first, can undo it, and can run by itself when new files land. Optionally asks an AI model (Antigravity, Claude, or any OpenAI-compatible endpoint, local Ollama included) where unmatched files belong. |
 | **Menu bar** | CPU, memory, disk and battery rings, Trash size, Empty Trash, Free Up RAM. |
 
 ## Install
@@ -115,6 +115,23 @@ Rules live in `~/Library/Application Support/Gleam/organizer.json`, and you edit
 - **Safe moves.** Names never clash: an existing `report.pdf` turns the new one into `report (1).pdf`. Partial downloads (`.crdownload`, `.part`, `.download`) and folders that other rules sort into are skipped. Moves stay inside your home folder and follow the same protected-folder rules as deleting.
 - The starting rules sort Downloads into Images, Documents, Books, Data, Code, Design, Captures, 3D Models, Diagrams, Disk Images, Archives, Installers, Audio, Video and Folders. They also file Desktop screenshots into `~/Pictures/Screenshots`, and trash installers after 30 days and archives after 60.
 
+### Sort with AI (optional)
+
+Files that no rule matches can be sorted by a language model. It is off by default; turn it on in **Settings → AI** and pick a provider:
+
+| Provider | How it connects |
+| --- | --- |
+| **Antigravity** | Runs the `agy` CLI that ships with Google Antigravity, using your Antigravity sign-in. Gleam never sees a key. |
+| **Anthropic** | Claude through the Messages API, with your API key. |
+| **OpenAI-compatible** | Any `/chat/completions` endpoint: OpenAI, OpenRouter, Groq, LM Studio, or a local Ollama (`http://localhost:11434/v1`, no key). |
+
+**Save & Test** checks the connection. API keys are stored in the macOS Keychain, not in preferences.
+
+- **Only file names are sent**, plus the names of the folder's existing subfolders. File contents never leave the Mac. With a local model (Ollama, LM Studio), nothing leaves the Mac at all.
+- AI suggestions are listed separately, each with a checkbox, and move only when you click Organize. Undo works the same as for rule moves.
+- AI moves always stay inside the folder being organized and never send anything to the Trash. Folder names the model returns are cleaned (no `/`, `:` or leading dots), so a file named to trick the model can't steer files elsewhere.
+- Small local models (about 2B parameters) guess poorly. Use a 7B+ model or a hosted one for useful results.
+
 If an older `organize` LaunchAgent (`com.user.organize`) is running, the Organizer offers to turn it off, so the two don't sort the same folders. Its files are kept.
 
 ## Safety
@@ -142,7 +159,7 @@ For a quick debug run without making an app bundle: `swift run`.
 ```
 Sources/Gleam/
   App/        GleamApp (window, menu bar, settings), AppStore
-  Core/       FileScan, Remover (the only code that deletes), Shell, SystemMonitor, Support
+  Core/       FileScan, Remover (the only code that deletes), Shell, SystemMonitor, Support, AI
   Scanners/   JunkScanner, LargeFileScanner, DuplicateFinder, AppScanner, LaunchItems, OrganizerEngine
   Features/   one file per tool: model + view
   UI/         Theme (per-tool colours), Components, RootView/Sidebar, MenuBarView, SettingsView

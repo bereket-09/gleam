@@ -14,6 +14,12 @@ final class OrganizerModel: ObservableObject {
     @Published var focus: String = "~/Downloads"
     @Published var preview: [PlannedMove] = []
     @Published var deferred = 0
+    /// Files no rule covers, for the AI to look at.
+    @Published var unmatched: [URL] = []
+    @Published var aiMoves: [PlannedMove] = []
+    @Published var aiExcluded: Set<URL> = []
+    @Published var aiWorking = false
+    @Published var aiError: String?
     @Published var working = false
     /// The last run, kept for Undo.
     @Published var last: OrganizeResult?
@@ -131,7 +137,49 @@ final class OrganizerModel: ObservableObject {
             guard !token.isCancelled else { return }
             preview = plan.moves
             deferred = plan.deferred
+            unmatched = plan.unmatched
+            // Keep AI suggestions only for files that are still there and still uncovered.
+            let still = Set(plan.unmatched)
+            aiMoves.removeAll { !still.contains($0.source) || $0.source.deletingLastPathComponent().tildePath != folder }
         }
+    }
+
+    /// Everything Organize will do: rule moves plus the AI suggestions left ticked.
+    var allMoves: [PlannedMove] { preview + aiMoves.filter { !aiExcluded.contains($0.source) } }
+
+    /// Asks the chosen model where the files no rule covers should go. Only the
+    /// file names and existing subfolder names are sent.
+    func suggestWithAI() {
+        let files = unmatched
+        let folderURL = URL(fileURLWithPath: (focus as NSString).expandingTildeInPath)
+        let config = AIConfig.load()
+        guard !files.isEmpty, !aiWorking else { return }
+        aiWorking = true
+        aiError = nil
+        Task {
+            defer { aiWorking = false }
+            do {
+                let existing = await offMain { Organizer.subfolders(of: folderURL) }
+                let names = files.map(\.lastPathComponent)
+                let answer = try await AIClassifier.suggestFolders(for: names, existing: existing, config: config)
+                // Reuse an existing folder whatever case the model used.
+                let byLower = Dictionary(existing.map { ($0.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
+                aiMoves = files.compactMap { url in
+                    guard let raw = answer[url.lastPathComponent], let clean = AIClassifier.cleanFolderName(raw) else { return nil }
+                    let folderName = byLower[clean.lowercased()] ?? clean
+                    return PlannedMove(source: url, destination: folderURL.appendingPathComponent(folderName).appendingPathComponent(url.lastPathComponent),
+                                       rule: "Suggested by \(config.provider.title)", isFolder: false, fromAI: true)
+                }
+                aiExcluded = []
+                if aiMoves.isEmpty { aiError = "The model had no suggestions for these files." }
+            } catch {
+                aiError = error.localizedDescription
+            }
+        }
+    }
+
+    func toggleAI(_ move: PlannedMove) {
+        if aiExcluded.contains(move.source) { aiExcluded.remove(move.source) } else { aiExcluded.insert(move.source) }
     }
 
     func organize(_ moves: [PlannedMove]) {
@@ -142,6 +190,7 @@ final class OrganizerModel: ObservableObject {
             last = r
             lastWasAuto = false
             working = false
+            aiMoves = []
             refreshPreview()
         }
     }
@@ -258,7 +307,7 @@ struct OrganizerView: View {
                                            title: (folder as NSString).lastPathComponent,
                                            subtitle: "\(count) rule\(count == 1 ? "" : "s") · " + (model.isAuto(folder) ? "Automatic" : "When you click Organize"),
                                            trailing: "", active: model.focus == folder, tint: Module.organizer.accent)
-                                .onTapGesture { model.focus = folder; model.refreshPreview() }
+                                .onTapGesture { model.focus = folder; model.aiMoves = []; model.aiError = nil; model.refreshPreview() }
                         }
                     }
                 }
@@ -266,11 +315,12 @@ struct OrganizerView: View {
                 folderPane.glass(18)
             }
             .padding(.horizontal, 32)
-            ActionFooter(info: model.preview.isEmpty ? "Nothing to organize" : "\(model.preview.count) item\(model.preview.count == 1 ? "" : "s") ready",
+            let count = model.allMoves.count
+            ActionFooter(info: count == 0 ? "Nothing to organize" : "\(count) item\(count == 1 ? "" : "s") ready",
                          buttonTitle: "Organize",
-                         enabled: !model.preview.isEmpty && !model.working,
+                         enabled: count > 0 && !model.working,
                          note: model.deferred > 0 ? "\(model.deferred) still changing, left for later" : "You can undo it afterwards") {
-                model.organize(model.preview)
+                model.organize(model.allMoves)
             }
         }
         .onAppear { model.refreshPreview(); model.checkOldAgent() }
@@ -348,8 +398,60 @@ struct OrganizerView: View {
 
                     sectionTitle("Ready to organize", detail: model.preview.isEmpty ? "Everything here is already in place." : "Only the top level of the folder is looked at.")
                     ForEach(model.preview) { PlannedRow(move: $0) }
+                    if !model.unmatched.isEmpty { aiSection }
                 }
                 .padding(.vertical, 10)
+            }
+        }
+    }
+
+    @AppStorage(AIConfig.providerKey) private var aiProvider = AIProvider.off.rawValue
+
+    @ViewBuilder
+    private var aiSection: some View {
+        let provider = AIProvider(rawValue: aiProvider) ?? .off
+        HStack(alignment: .bottom) {
+            sectionTitle("No rule fits (\(model.unmatched.count))",
+                         detail: provider == .off
+                            ? "Turn on AI sorting in Settings to have a model suggest folders for these."
+                            : "\(provider.title) can suggest folders. Only file names are sent, never contents.")
+            Spacer()
+            Group {
+                if provider == .off {
+                    SettingsLink { Text("Set Up AI…") }
+                } else {
+                    Button {
+                        model.suggestWithAI()
+                    } label: {
+                        HStack(spacing: 6) {
+                            if model.aiWorking { ProgressView().controlSize(.mini).tint(.white) } else { Image(systemName: "sparkles") }
+                            Text(model.aiMoves.isEmpty ? "Sort with AI" : "Ask Again")
+                        }
+                    }
+                    .disabled(model.aiWorking)
+                }
+            }
+            .buttonStyle(PillButtonStyle(compact: true))
+            .padding(.trailing, 18).padding(.bottom, 4)
+        }
+        if let error = model.aiError {
+            Label(error, systemImage: "exclamationmark.triangle")
+                .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.75))
+                .padding(.horizontal, 18).padding(.vertical, 4)
+        }
+        if model.aiMoves.isEmpty {
+            ForEach(model.unmatched.prefix(40), id: \.self) { url in
+                HStack(spacing: 12) {
+                    FileIcon(url: url, size: 22)
+                    Text(url.lastPathComponent).font(.system(size: 12.5)).lineLimit(1).truncationMode(.middle)
+                        .foregroundStyle(.white.opacity(0.7))
+                    Spacer()
+                }
+                .padding(.horizontal, 18).padding(.vertical, 3)
+            }
+        } else {
+            ForEach(model.aiMoves) { move in
+                PlannedRow(move: move, check: model.aiExcluded.contains(move.source) ? .off : .on) { model.toggleAI(move) }
             }
         }
     }
@@ -433,10 +535,13 @@ private struct RuleRow: View {
 
 private struct PlannedRow: View {
     let move: PlannedMove
+    var check: CheckState? = nil
+    var onCheck: (() -> Void)? = nil
     @State private var hover = false
 
     var body: some View {
         HStack(spacing: 12) {
+            if let check, let onCheck { CheckCircle(state: check, toggle: onCheck) }
             FileIcon(url: move.source, size: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(move.source.lastPathComponent).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
@@ -450,7 +555,7 @@ private struct PlannedRow: View {
                 .buttonStyle(.plain).help("Show in Finder")
             }
             Label(move.destination.map { $0.deletingLastPathComponent().lastPathComponent } ?? "Trash",
-                  systemImage: move.destination == nil ? "trash" : "arrow.right")
+                  systemImage: move.destination == nil ? "trash" : (move.fromAI ? "sparkles" : "arrow.right"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.white.opacity(0.85))
         }

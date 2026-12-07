@@ -58,6 +58,8 @@ struct PlannedMove: Identifiable, Hashable {
     let destination: URL?
     let rule: String
     let isFolder: Bool
+    /// Suggested by the AI model rather than a rule.
+    var fromAI = false
 }
 
 /// A finished move, kept so it can be undone.
@@ -108,7 +110,7 @@ enum Organizer {
     /// Everything the enabled rules would do right now. Each item is claimed by
     /// the first rule that matches it. Items changed in the last `settle`
     /// seconds are left for later, since they may still be downloading.
-    static func plan(_ rules: [OrganizerRule], folders: Set<String>? = nil, settle: TimeInterval = 3) -> (moves: [PlannedMove], deferred: Int) {
+    static func plan(_ rules: [OrganizerRule], folders: Set<String>? = nil, settle: TimeInterval = 3) -> (moves: [PlannedMove], deferred: Int, unmatched: [URL]) {
         let active = rules.filter { $0.enabled && (folders?.contains($0.folder) ?? true) }
         var byFolder: [URL: [OrganizerRule]] = [:]
         var order: [URL] = []
@@ -122,6 +124,7 @@ enum Organizer {
 
         var moves: [PlannedMove] = []
         var deferred = 0
+        var unmatched: [URL] = []
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .contentModificationDateKey, .isHiddenKey]
         let now = Date()
         for folder in order {
@@ -133,14 +136,26 @@ enum Organizer {
                 if destinations.contains(url.standardizedFileURL.path) { continue }
                 let isFolder = v.isDirectory == true && v.isPackage != true
                 let modified = v.contentModificationDate ?? .distantPast
-                guard let rule = byFolder[folder]?.first(where: { matches($0, url: url, isFolder: isFolder, modified: modified, now: now) }) else { continue }
-                if now.timeIntervalSince(modified) < settle { deferred += 1; continue }
+                let quiet = now.timeIntervalSince(modified) >= settle
+                guard let rule = byFolder[folder]?.first(where: { matches($0, url: url, isFolder: isFolder, modified: modified, now: now) }) else {
+                    if !isFolder, quiet { unmatched.append(url) }
+                    continue
+                }
+                if !quiet { deferred += 1; continue }
                 if rule.action == .move, rule.destinationURL.path == url.deletingLastPathComponent().standardizedFileURL.path { continue }
                 let dest = rule.action == .move ? rule.destinationURL.appendingPathComponent(name) : nil
                 moves.append(PlannedMove(source: url, destination: dest, rule: rule.name, isFolder: isFolder))
             }
         }
-        return (moves, deferred)
+        return (moves, deferred, unmatched)
+    }
+
+    /// Names of the subfolders already in `folder`, for the AI to reuse.
+    static func subfolders(of folder: URL) -> [String] {
+        FileScan.children(of: folder, includeHidden: false)
+            .filter { FileScan.isDirectory($0) && !$0.pathExtension.lowercased().hasSuffix("app") }
+            .map(\.lastPathComponent)
+            .sorted()
     }
 
     static func matches(_ rule: OrganizerRule, url: URL, isFolder: Bool, modified: Date, now: Date = Date()) -> Bool {
