@@ -3,6 +3,7 @@ import Foundation
 enum FileScan {
     static let fm = FileManager.default
     static var home: URL { fm.homeDirectoryForCurrentUser }
+    private static let homePath = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
 
     private static let sizeKeys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
     private static let ignoredNames: Set<String> = [".DS_Store", ".localized"]
@@ -13,8 +14,24 @@ enum FileScan {
         return Int64(v?.totalFileAllocatedSize ?? v?.fileAllocatedSize ?? 0)
     }
 
-    /// Space a file or folder takes on disk. Never follows symbolic links.
+    private static let appLibraryExtensions: Set<String> = ["photoslibrary", "photolibrary", "musiclibrary", "tvlibrary", "aplibrary", "migratedphotolibrary"]
+
+    /// Photos, Music and TV libraries. macOS guards them with their own
+    /// permissions (not covered by Full Disk Access), and deleting files inside
+    /// them corrupts the library, so scans never look inside.
+    static func isAppLibrary(_ url: URL) -> Bool {
+        let ext = url.pathExtension
+        if !ext.isEmpty { return appLibraryExtensions.contains(ext.lowercased()) }
+        let name = url.lastPathComponent
+        guard name == "Music" || name == "iTunes" || name == "TV" else { return false }
+        let p = url.standardizedFileURL.path
+        return p == homePath + "/Music/Music" || p == homePath + "/Music/iTunes" || p == homePath + "/Movies/TV"
+    }
+
+    /// Space a file or folder takes on disk. Never follows symbolic links,
+    /// never looks inside Photos/Music libraries.
     static func size(of url: URL, token: CancelToken? = nil) -> Int64 {
+        if isAppLibrary(url) { return 0 }
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         if values?.isSymbolicLink == true { return 0 }
         guard values?.isDirectory == true else { return allocatedSize(url) }
@@ -24,6 +41,7 @@ enum FileScan {
         for case let file as URL in e {
             seen += 1
             if seen % 4096 == 0, token?.isCancelled == true { break }
+            if isAppLibrary(file) { e.skipDescendants(); continue }
             guard let v = try? file.resourceValues(forKeys: sizeKeys), v.isRegularFile == true else { continue }
             total += Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
         }

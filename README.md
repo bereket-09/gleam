@@ -1,6 +1,67 @@
+<div align="center">
+
+<img src="Resources/AppIcon.png" width="112" alt="Gleam icon">
+
 # Gleam
 
-A native macOS cleaner and maintenance app in SwiftUI, with a CleanMyMac-style design: each tool has its own colour gradient, a glass orb, and a round action button.
+**A native macOS cleaner, written in SwiftUI.**
+It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at about 35 MB of memory.
+
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-8a5cf6?logo=apple&logoColor=white)
+![Swift 5.9](https://img.shields.io/badge/Swift-5.9-f05138?logo=swift&logoColor=white)
+![No Xcode needed](https://img.shields.io/badge/Xcode-not%20required-34c759)
+![Idle CPU ~0%](https://img.shields.io/badge/idle%20CPU-~0%25-0ea5e9)
+
+<img src="docs/screenshots/smart-care.webp" width="860" alt="Smart Care home screen">
+
+</div>
+
+---
+
+## Highlights
+
+- **One-click Smart Care**: scans for junk, background items, unused apps and large files together, then cleans the junk with one button.
+- **Safe by default**: everything goes to the Trash, so you can undo it. Gleam refuses to touch protected folders and never looks inside your Photos or Music libraries.
+- **Built for developers**: it finds Xcode DerivedData, simulator caches, Homebrew/npm/pnpm/Yarn/pip/Cargo/Go/Gradle caches, and `node_modules` you haven't touched in a month.
+- **Light**: about 35 MB of memory and about 0% CPU when idle. Nothing animates unless a scan is running.
+- **One look per tool**: each tool has its own colour gradient, a glass orb and a round action button.
+
+## Tour
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/scanning.webp" alt="Smart Care scanning"></td>
+    <td width="50%"><img src="docs/screenshots/smart-care-results.webp" alt="Smart Care results"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Smart Care</b>: four scans run together</td>
+    <td align="center">…with a summary of what it found</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/system-junk.webp" alt="System Junk"></td>
+    <td><img src="docs/screenshots/performance.webp" alt="Performance"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>System Junk</b>: review every category before cleaning</td>
+    <td align="center"><b>Performance</b>: maintenance tasks and background items</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/uninstaller.webp" alt="Uninstaller"></td>
+    <td><img src="docs/screenshots/space-lens.webp" alt="Space Lens"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Uninstaller</b>: an app plus every leftover file</td>
+    <td align="center"><b>Space Lens</b>: see what takes up space and drill in</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/large-files.webp" alt="Large and Old Files"></td>
+    <td valign="middle">
+      <b>Large &amp; Old Files</b>: files over 50 MB–1 GB, filtered by when you last used them and grouped by kind. Nothing is selected until you pick it.
+      <br><br>
+      <sub>File names are blurred in the screenshots.</sub>
+    </td>
+  </tr>
+</table>
 
 ## Features
 
@@ -8,44 +69,62 @@ A native macOS cleaner and maintenance app in SwiftUI, with a CleanMyMac-style d
 | --- | --- |
 | **Smart Care** | Runs Cleanup, Speed, Applications and Clutter scans together, then cleans the junk with one click. |
 | **System Junk** | App caches, logs, developer caches (Homebrew, npm, pnpm, Yarn, pip, Bun, Gradle, Cargo, Go, CocoaPods, JetBrains), Xcode junk (DerivedData, device support, simulator caches), **unused `node_modules`**, Mail attachments, Trash. |
-| **Performance** | Maintenance tasks (free RAM, flush DNS, reset Quick Look, rebuild Launch Services, reindex Spotlight, thin Time Machine snapshots). Turn launch agents and daemons on/off, or remove your own. |
+| **Performance** | Maintenance tasks (free RAM, flush DNS, reset Quick Look, rebuild Launch Services, reindex Spotlight, thin Time Machine snapshots). Turn launch agents and daemons on or off, or remove your own. |
 | **Uninstaller** | Every app with its size and when you last opened it. Uninstall removes the app plus its leftovers in `~/Library`; Reset removes only the leftovers. |
-| **Space Lens** | Donut chart and size bars of any folder; click to drill in and remove things on the spot. |
+| **Space Lens** | A donut chart and size bars for any folder; click to drill in and remove things on the spot. |
 | **Large & Old Files** | Files over 50 MB / 100 MB / 500 MB / 1 GB, filtered by how long since you last used them and grouped by kind. |
-| **Duplicates** | Identical files, matched by size, then a quick hash, then a full SHA-256. The oldest copy is kept automatically. |
+| **Duplicates** | Identical files, matched by size, then a quick hash of both ends, then a full SHA-256. The oldest copy is kept automatically. |
 | **Menu bar** | CPU, memory, disk and battery rings, Trash size, Empty Trash, Free Up RAM. |
 
-## Safety
+## Install
 
-- Everything goes **to the Trash** by default, so you can undo it. Settings has a switch for permanent deletion.
-- `Remover.isSafe` refuses whole folders like `~/Library` or `~/Documents`, and anything outside your home folder except `.app` bundles in `/Applications`.
-- Apple apps and Gleam itself can't be uninstalled. Large files and duplicates start unselected or keep one copy. Permanent deletes always ask first.
-- Admin tasks go through the standard macOS password dialog (`osascript … with administrator privileges`). Gleam never sees your password.
-
-## Requirements
-
-- macOS 14 or later
-- Swift 5.9+ toolchain. Xcode Command Line Tools are enough; full Xcode is not needed.
-
-## Build and run
+Requirements: macOS 14 or later, and a Swift 5.9+ toolchain. The Xcode Command Line Tools are enough; full Xcode is not needed.
 
 ```bash
-scripts/build-app.sh          # release build -> dist/Gleam.app (also makes the icon)
+git clone https://github.com/bereket-09/gleam.git
+cd gleam
+scripts/make-signing-cert.sh   # once: creates a local code-signing certificate
+scripts/build-app.sh           # release build -> dist/Gleam.app
 open dist/Gleam.app
 ```
 
-For a quick debug run without bundling: `swift run`.
+To keep it, drag `dist/Gleam.app` to `/Applications`.
 
-The build uses `-j 2` to keep memory use low; set `JOBS=8 scripts/build-app.sh` to go faster.
+### Full Disk Access
 
-To install, drag `dist/Gleam.app` to `/Applications`. Then give it **Full Disk Access** (System Settings → Privacy & Security). Without it Gleam can't see Mail, Safari, some containers or the Trash. The app is ad-hoc signed, so macOS asks again for Full Disk Access after each rebuild.
+Gleam needs **Full Disk Access** to see Mail, Safari, app containers and the Trash. Without it, those parts of the scan are skipped and Gleam shows a banner.
+
+1. Open **System Settings → Privacy & Security → Full Disk Access** (the banner's **Open Settings** button goes there).
+2. Click **+**, pick `Gleam.app`, and turn it on.
+3. When macOS asks, click **Quit & Reopen**. The grant only takes effect after Gleam restarts.
+
+### Why the signing certificate?
+
+macOS ties privacy permissions to an app's code signature. An ad-hoc signed build gets a new signature every time you rebuild, so macOS would forget Full Disk Access and ask again on every launch.
+
+`scripts/make-signing-cert.sh` creates a self-signed **Gleam Local Signing** certificate in your login keychain, once. `build-app.sh` signs every build with it, so the signature stays the same and the permission sticks. If the certificate is missing, the build falls back to ad-hoc signing and prints a warning.
+
+## Safety
+
+- Everything goes **to the Trash** by default, so you can undo it. Settings has a switch for permanent deletion, and permanent deletes always ask first.
+- All deleting goes through one place, `Remover`. Its `isSafe` check refuses whole folders such as `~/Library` or `~/Documents`, and anything outside your home folder except `.app` bundles in `/Applications`.
+- Photos, Music and TV libraries are never scanned. macOS guards them separately, and removing files from inside them would corrupt the library.
+- Apple apps and Gleam itself can't be uninstalled. Large files start unselected, and duplicates always keep one copy.
+- Admin tasks use the standard macOS password dialog (`osascript … with administrator privileges`). Gleam never sees your password.
 
 ## Footprint
 
-- About 35 MB of memory at idle, and about 0% CPU. Nothing animates unless a scan is running.
-- Scans run on background threads and keep only results. Space Lens keeps at most 32 measured folders.
+| | |
+| --- | --- |
+| Memory at idle | about 35 MB |
+| CPU at idle | about 0% (one 2-second timer for the menu bar stats) |
+| Scans | run on background threads and keep only their results |
+| Space Lens | keeps at most 32 measured folders in memory |
+| Build | `-j 2` by default to keep memory use low; `JOBS=8 scripts/build-app.sh` to go faster |
 
-## Layout
+For a quick debug run without making an app bundle: `swift run`.
+
+## Project layout
 
 ```
 Sources/Gleam/
@@ -54,5 +133,6 @@ Sources/Gleam/
   Scanners/   JunkScanner, LargeFileScanner, DuplicateFinder, AppScanner, LaunchItems
   Features/   one file per tool: model + view
   UI/         Theme (per-tool colours), Components, RootView/Sidebar, MenuBarView, SettingsView
-scripts/      build-app.sh, make-icon.swift
+scripts/      build-app.sh, make-signing-cert.sh, make-icon.swift
+docs/         screenshots
 ```

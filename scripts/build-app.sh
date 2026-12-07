@@ -22,5 +22,14 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Gleam"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --sign - "$APP" >/dev/null
+# A stable identity keeps macOS permissions (Full Disk Access) across rebuilds.
+# Create it once with scripts/make-signing-cert.sh; otherwise fall back to ad-hoc.
+IDENTITY="Gleam Local Signing"
+if security find-certificate -c "$IDENTITY" >/dev/null 2>&1; then
+  codesign --force --sign "$IDENTITY" "$APP" >/dev/null
+else
+  echo "warning: no \"$IDENTITY\" certificate; signing ad-hoc. macOS will forget permissions on every rebuild." >&2
+  echo "         Run scripts/make-signing-cert.sh once to fix that." >&2
+  codesign --force --sign - "$APP" >/dev/null
+fi
 echo "Built $APP"

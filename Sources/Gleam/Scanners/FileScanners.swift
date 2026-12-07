@@ -21,7 +21,7 @@ enum LargeFileScanner {
             }
             guard let v = try? url.resourceValues(forKeys: keySet) else { continue }
             if v.isDirectory == true {
-                if skipped.contains(url.lastPathComponent) { e.skipDescendants() }
+                if skipped.contains(url.lastPathComponent) || FileScan.isAppLibrary(url) { e.skipDescendants() }
                 continue
             }
             guard v.isRegularFile == true else { continue }
@@ -65,7 +65,7 @@ enum DuplicateFinder {
                 }
                 guard let v = try? url.resourceValues(forKeys: keySet) else { continue }
                 if v.isDirectory == true {
-                    if skipped.contains(url.lastPathComponent) { e.skipDescendants() }
+                    if skipped.contains(url.lastPathComponent) || FileScan.isAppLibrary(url) { e.skipDescendants() }
                     continue
                 }
                 guard v.isRegularFile == true, let s = v.fileSize, Int64(s) >= minSize else { continue }
