@@ -97,8 +97,24 @@ enum JunkScanner {
             xcode.append(Candidate(url: url, name: "Archives · \(url.lastPathComponent)", detail: "Keep these if you may need to symbolicate old builds", selected: false))
         }
 
-        report.post("Looking for unused node_modules…", force: true)
-        let nodeModules = staleNodeModules(token: token, report: report)
+        var devices: [Candidate] = []
+        for url in kids("Library/Application Support/MobileSync/Backup") {
+            let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist"))
+            let device = info?["Device Name"] as? String ?? info?["Display Name"] as? String ?? "Device backup"
+            let date = info?["Last Backup Date"] as? Date
+            let when = date.map { "backed up \($0.daysAgo) days ago" } ?? "backup"
+            devices.append(Candidate(url: url, name: device + " · backup",
+                                     detail: "\(when). Remove only if you have a newer backup or use iCloud Backup",
+                                     selected: false, date: date))
+        }
+        var firmware = kids("Library/iTunes").filter { $0.lastPathComponent.hasSuffix("Software Updates") }.flatMap { FileScan.children(of: $0) }
+        firmware += kids("Downloads")
+        for url in firmware where url.pathExtension.lowercased() == "ipsw" {
+            devices.append(Candidate(url: url, name: url.lastPathComponent, detail: "iPhone or iPad software update. macOS downloads it again if needed", selected: true))
+        }
+
+        report.post("Looking for unused project folders…", force: true)
+        let (nodeModules, builds) = staleProjectJunk(token: token, report: report)
 
         let mailURL = home("Library/Containers/com.apple.mail/Data/Library/Mail Downloads")
         let mail = FileScan.exists(mailURL) ? [Candidate(url: mailURL, name: "Mail Downloads", detail: "Attachments you opened from Mail", selected: true)] : []
@@ -111,6 +127,8 @@ enum JunkScanner {
             (JunkCategory(id: "dev", title: "Developer Caches", subtitle: "Package manager and build tool caches", icon: "hammer.fill"), developer),
             (JunkCategory(id: "xcode", title: "Xcode Junk", subtitle: "Derived data, device support and simulator caches", icon: "swift"), xcode),
             (JunkCategory(id: "node", title: "Unused node_modules", subtitle: "Dependencies of projects you haven't touched in a while", icon: "shippingbox.fill"), nodeModules),
+            (JunkCategory(id: "builds", title: "Unused Environments & Builds", subtitle: "Python virtual environments and Rust build folders of idle projects", icon: "cube.box.fill"), builds),
+            (JunkCategory(id: "devices", title: "iPhone & iPad Files", subtitle: "Device backups and software update files", icon: "iphone"), devices),
             (JunkCategory(id: "mail", title: "Mail Attachments", subtitle: "Local copies of attachments", icon: "envelope.fill"), mail),
             (JunkCategory(id: "trash", title: "Trash Bin", subtitle: "Files already in the Trash — deleted for good", icon: "trash.fill", permanent: true), trash),
         ]
@@ -136,7 +154,9 @@ enum JunkScanner {
         return result
     }
 
-    private static func staleNodeModules(token: CancelToken, report: Reporter) -> [Candidate] {
+    /// Folders that belong to idle projects and rebuild with one command:
+    /// node_modules, Python virtual environments (venv, .venv) and Rust `target`.
+    private static func staleProjectJunk(token: CancelToken, report: Reporter) -> (node: [Candidate], builds: [Candidate]) {
         let days = UserDefaults.standard.object(forKey: "staleDays") as? Int ?? 30
         let cutoff = Date().addingTimeInterval(-Double(days) * 86_400)
         var seenRoots = Set<String>()
@@ -144,11 +164,20 @@ enum JunkScanner {
             FileScan.exists($0) && seenRoots.insert($0.resolvingSymlinksInPath().path.lowercased()).inserted
         }
         var out: [Candidate] = []
+        var builds: [Candidate] = []
+        func stale(_ folder: URL, project: URL, kind: String) {
+            let last = lastActivity(project: project, modules: folder)
+            if last < cutoff {
+                builds.append(Candidate(url: folder, name: "\(project.lastPathComponent) · \(kind)",
+                                        detail: "\(project.tildePath) · untouched for \(last.daysAgo) days",
+                                        selected: true, date: last))
+            }
+        }
         for root in roots {
             guard let e = FileScan.fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
                                                   options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { _, _ in true }) else { continue }
             for case let url as URL in e {
-                if token.isCancelled { return out }
+                if token.isCancelled { return (out, builds) }
                 if e.level > 6 { e.skipDescendants(); continue }
                 guard let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
                       v.isDirectory == true, v.isSymbolicLink != true else { continue }
@@ -162,18 +191,28 @@ enum JunkScanner {
                                              detail: "\(project.tildePath) · untouched for \(last.daysAgo) days",
                                              selected: true, date: last))
                     }
+                } else if (name == "venv" || name == "env") && FileScan.exists(url.appendingPathComponent("pyvenv.cfg")) {
+                    e.skipDescendants()
+                    stale(url, project: url.deletingLastPathComponent(), kind: name)
+                } else if name == "target" && FileScan.exists(url.deletingLastPathComponent().appendingPathComponent("Cargo.toml")) {
+                    e.skipDescendants()
+                    stale(url, project: url.deletingLastPathComponent(), kind: "Rust build")
                 } else if notProjects.contains(name) {
                     e.skipDescendants()
                 } else {
+                    // .venv is hidden, so the enumerator never visits it.
+                    let hidden = url.appendingPathComponent(".venv")
+                    if FileScan.exists(hidden.appendingPathComponent("pyvenv.cfg")) { stale(hidden, project: url, kind: ".venv") }
                     report.post(url.tildePath)
                 }
             }
         }
-        return out
+        return (out, builds)
     }
 
     private static func lastActivity(project: URL, modules: URL) -> Date {
-        let probes = ["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "src", ".git"]
+        let probes = ["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "src", ".git",
+                      "pyproject.toml", "requirements.txt", "uv.lock", "poetry.lock", "Cargo.toml", "Cargo.lock"]
             .map { project.appendingPathComponent($0) } + [project, modules]
         return probes.compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }.max() ?? .distantPast
     }

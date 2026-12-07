@@ -29,6 +29,9 @@ final class PerformanceModel: ObservableObject {
         phase = .scanning
         status = "Reading launch agents and daemons…"
         items = await offMain { LaunchItems.load() }
+        status = "Checking Docker…"
+        let docker = await offMain { DockerCleanup.tasks() }
+        tasks = MaintenanceTask.all + docker
         phase = .results
     }
 
@@ -95,6 +98,7 @@ final class PerformanceModel: ObservableObject {
 struct PerformanceView: View {
     @ObservedObject var model: PerformanceModel
     @State private var pendingRemoval: LaunchItem?
+    @State private var confirmDestructive = false
 
     var body: some View {
         switch model.phase {
@@ -174,8 +178,14 @@ struct PerformanceView: View {
             ActionFooter(info: "\(model.selectedTasks.count) tasks selected", buttonTitle: "Run",
                          enabled: !model.selectedTasks.isEmpty,
                          note: model.selectedTasks.contains(where: \.admin) ? "macOS will ask for your password" : nil) {
-                model.runMaintenance()
+                if model.selectedTasks.contains(where: \.destructive) { confirmDestructive = true } else { model.runMaintenance() }
             }
+        }
+        .alert("Delete data for good?", isPresented: $confirmDestructive) {
+            Button("Run", role: .destructive) { model.runMaintenance() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(model.selectedTasks.filter(\.destructive).map(\.title).joined(separator: ", ") + " deletes data that isn't in the Trash and can't be restored.")
         }
     }
 
@@ -231,6 +241,10 @@ private struct TaskCard: View {
                     Text(task.title).font(.system(size: 14, weight: .semibold))
                     if task.admin {
                         Image(systemName: "lock.fill").font(.system(size: 10)).opacity(0.6).help("Needs your administrator password")
+                    }
+                    if task.destructive {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(.yellow)
+                            .help("Deletes data for good")
                     }
                 }
                 Text(task.detail).font(.system(size: 12)).foregroundStyle(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)

@@ -98,6 +98,8 @@ struct MaintenanceTask: Identifiable {
     let command: String
     let admin: Bool
     var selected: Bool
+    /// Deletes something that can't be downloaded or rebuilt again.
+    var destructive = false
 
     static let all: [MaintenanceTask] = [
         MaintenanceTask(id: "ram", title: "Free Up RAM", detail: "Purges inactive memory so apps have more room to work.",

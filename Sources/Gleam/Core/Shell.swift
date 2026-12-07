@@ -14,7 +14,12 @@ enum Shell {
         return exec("/usr/bin/osascript", ["-e", "do shell script \"\(escaped)\" with administrator privileges"])
     }
 
-    static func exec(_ tool: String, _ args: [String]) -> (status: Int32, output: String) {
+    /// Like `run`, but stops the command if it takes longer than `timeout` seconds.
+    static func run(_ command: String, timeout: TimeInterval) -> (status: Int32, output: String) {
+        exec("/bin/zsh", ["-c", command], timeout: timeout)
+    }
+
+    static func exec(_ tool: String, _ args: [String], timeout: TimeInterval? = nil) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = args
@@ -22,6 +27,11 @@ enum Shell {
         process.standardOutput = pipe
         process.standardError = pipe
         do { try process.run() } catch { return (-1, error.localizedDescription) }
+        if let timeout {
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak process] in
+                if let process, process.isRunning { process.terminate() }
+            }
+        }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return (process.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))

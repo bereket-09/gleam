@@ -22,7 +22,7 @@ It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at
 
 - **One-click Smart Care**: scans for junk, background items, unused apps and large files together, then cleans the junk with one button.
 - **Safe by default**: everything goes to the Trash, so you can undo it. Gleam refuses to touch protected folders and never looks inside your Photos or Music libraries.
-- **Built for developers**: it finds Xcode DerivedData, simulator caches, Homebrew/npm/pnpm/Yarn/pip/Cargo/Go/Gradle caches, and `node_modules` you haven't touched in a month.
+- **Built for developers**: it finds Xcode DerivedData, simulator caches, Homebrew/npm/pnpm/Yarn/pip/Cargo/Go/Gradle caches, Docker images and volumes, and `node_modules`, virtual environments and Rust builds you haven't touched in a month.
 - **Organizer**: your own rules for keeping Downloads and Desktop tidy. Preview, undo, and an optional automatic mode that sorts new files as they arrive.
 - **Light**: about 35 MB of memory and about 0% CPU when idle. Nothing animates unless a scan is running.
 - **One look per tool**: each tool has its own colour gradient, a glass orb and a round action button.
@@ -69,8 +69,8 @@ It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at
 | Tool | What it does |
 | --- | --- |
 | **Smart Care** | Runs Cleanup, Speed, Applications and Clutter scans together, then cleans the junk with one click. |
-| **System Junk** | App caches, logs, developer caches (Homebrew, npm, pnpm, Yarn, pip, Bun, Gradle, Cargo, Go, CocoaPods, JetBrains), Xcode junk (DerivedData, device support, simulator caches), **unused `node_modules`**, Mail attachments, Trash. |
-| **Performance** | Live memory per app (an app plus all its helpers, like Force Quit), background processes such as dev servers with their command lines, RAM breakdown, swap and memory pressure, with Quit, Force Quit and Stop. Maintenance tasks (free RAM, flush DNS, reset Quick Look, rebuild Launch Services, reindex Spotlight, thin Time Machine snapshots). Turn launch agents and daemons on or off, or remove your own. |
+| **System Junk** | App caches, logs, developer caches (Homebrew, npm, pnpm, Yarn, pip, Bun, Gradle, Cargo, Go, CocoaPods, JetBrains), Xcode junk (DerivedData, device support, simulator caches), **unused `node_modules`**, Python virtual environments and Rust `target` folders of idle projects, old iPhone/iPad backups (never preselected) and `.ipsw` update files, Mail attachments, Trash. |
+| **Performance** | Live memory per app (an app plus all its helpers, like Force Quit), background processes such as dev servers with their command lines, RAM breakdown, swap and memory pressure, with Quit, Force Quit and Stop. Maintenance tasks (free RAM, flush DNS, reset Quick Look, rebuild Launch Services, reindex Spotlight, thin Time Machine snapshots), plus Docker cleanup when Docker, OrbStack or Colima is running: unused images, build cache and unused volumes, with the space each frees. Volumes hold data, so they're never preselected and ask before running. Turn launch agents and daemons on or off, or remove your own. |
 | **Uninstaller** | Every app with its size and when you last opened it. Uninstall removes the app plus its leftovers in `~/Library`; Reset removes only the leftovers. |
 | **Space Lens** | A donut chart and size bars for any folder; click to drill in and remove things on the spot. |
 | **Large & Old Files** | Files over 50 MB / 100 MB / 500 MB / 1 GB, filtered by how long since you last used them and grouped by kind. |
