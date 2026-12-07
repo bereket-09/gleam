@@ -1,8 +1,38 @@
 import SwiftUI
+import AppKit
 
 @MainActor
 final class JunkModel: ObservableObject {
+    /// What the shared junk screen says. Privacy reuses this screen.
+    struct Texts {
+        var found: (Int64) -> String = { "\($0.bytes) of junk found" }
+        var none = "No junk found"
+        var subtitle = "Everything selected is safe to remove. Click a category to review its items."
+        var emptyTitle = "Your Mac is already tidy"
+        var cleaned: (RemovalResult) -> String = { "\($0.freed.bytes) cleaned" }
+    }
+
+    let module: Module
+    let texts: Texts
+    private let scanner: (CancelToken, Reporter) -> [JunkCategory]
+    /// Extra files to remove with each selected item (a database's -wal file).
+    private let companions: (URL) -> [URL]
+    private let afterClean: () -> Void
+
+    init(module: Module = .junk, texts: Texts = Texts(),
+         scanner: @escaping (CancelToken, Reporter) -> [JunkCategory] = { JunkScanner.scan(token: $0, report: $1) },
+         companions: @escaping (URL) -> [URL] = { _ in [] },
+         afterClean: @escaping () -> Void = {}) {
+        self.module = module
+        self.texts = texts
+        self.scanner = scanner
+        self.companions = companions
+        self.afterClean = afterClean
+    }
+
     @Published var phase: Phase = .idle
+    /// Apps that must quit before the selected items can be removed.
+    @Published var blockingApps: [NSRunningApplication] = []
     @Published var status = ""
     @Published var categories: [JunkCategory] = []
     @Published var focus: String?
@@ -25,7 +55,8 @@ final class JunkModel: ObservableObject {
         phase = .scanning
         status = ""
         let reporter = Reporter { [weak self] s in Task { @MainActor in self?.status = s } }
-        let found = await offMain { JunkScanner.scan(token: t, report: reporter) }
+        let scanner = scanner
+        let found = await offMain { scanner(t, reporter) }
         guard !t.isCancelled else { return }
         categories = found
         focus = found.first?.id
@@ -46,13 +77,45 @@ final class JunkModel: ObservableObject {
         for j in categories[i].items.indices { categories[i].items[j].selected = on }
     }
 
-    func clean() { Task { await runClean() } }
+    /// Starts cleaning, unless an app whose files are selected is still open:
+    /// then `blockingApps` is set and the view asks to quit them first.
+    func clean() {
+        let ids = Set(categories.filter { $0.selectedSize > 0 || $0.items.contains(where: \.selected) }.compactMap(\.appBundleID))
+        let running = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier.map(ids.contains) ?? false }
+        if running.isEmpty { Task { await runClean() } } else { blockingApps = running }
+    }
+
+    func quitBlockingAppsAndClean() {
+        let apps = blockingApps
+        blockingApps = []
+        Task {
+            phase = .working
+            status = "Quitting " + apps.compactMap(\.localizedName).joined(separator: ", ") + "…"
+            apps.forEach { $0.terminate() }
+            for _ in 0..<40 where apps.contains(where: { !$0.isTerminated }) {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            if let stuck = apps.first(where: { !$0.isTerminated }) {
+                result = RemovalResult(failures: ["\(stuck.localizedName ?? "An app") didn't quit, so nothing was removed. Quit it and try again."])
+                phase = .done
+                return
+            }
+            await runClean()
+        }
+    }
 
     func runClean() async {
-        let items = categories.flatMap { $0.items.filter(\.selected) }
+        var items = categories.flatMap { $0.items.filter(\.selected) }
+        for item in items {
+            for url in companions(item.url) where FileScan.exists(url) {
+                items.append(FileItem(url: url, name: url.lastPathComponent, size: 0, permanent: item.permanent))
+            }
+        }
         phase = .working
         status = "Removing \(items.count) items…"
         result = await offMain { Remover.remove(items) }
+        let after = afterClean
+        await offMain { after() }
         phase = .done
     }
 }
@@ -64,16 +127,16 @@ struct JunkView: View {
     var body: some View {
         switch model.phase {
         case .idle:
-            ModuleHero(module: .junk) { model.scan() }
+            ModuleHero(module: model.module) { model.scan() }
         case .scanning:
-            ScanningScreen(module: .junk, status: model.status, onStop: { model.stop() })
+            ScanningScreen(module: model.module, status: model.status, onStop: { model.stop() })
         case .results:
             results
         case .working:
-            ScanningScreen(module: .junk, title: "Cleaning…", status: model.status)
+            ScanningScreen(module: model.module, title: "Cleaning…", status: model.status)
         case .done:
-            DoneScreen(module: .junk,
-                       headline: "\(model.result.freed.bytes) cleaned",
+            DoneScreen(module: model.module,
+                       headline: model.texts.cleaned(model.result),
                        detail: model.result.movedToTrash
                            ? "\(model.result.count) items moved to the Trash. Empty the Trash to get the space back."
                            : "\(model.result.count) items removed.",
@@ -84,12 +147,12 @@ struct JunkView: View {
 
     private var results: some View {
         VStack(spacing: 0) {
-            ResultsHeader(title: model.total > 0 ? "\(model.total.bytes) of junk found" : "No junk found",
-                          subtitle: "Everything selected is safe to remove. Click a category to review its items.") {
+            ResultsHeader(title: model.total > 0 ? model.texts.found(model.total) : model.texts.none,
+                          subtitle: model.texts.subtitle) {
                 Button("Start Over") { model.reset() }.buttonStyle(PillButtonStyle())
             }
             if model.categories.isEmpty {
-                EmptyState(icon: "sparkles", title: "Your Mac is already tidy", detail: "Nothing worth cleaning turned up.")
+                EmptyState(icon: "sparkles", title: model.texts.emptyTitle, detail: "Nothing worth cleaning turned up.")
             } else {
                 HStack(alignment: .top, spacing: 16) {
                     ScrollView {
@@ -98,7 +161,7 @@ struct JunkView: View {
                                 SidebarListRow(icon: cat.icon, title: cat.title, subtitle: "\(cat.items.count) items",
                                                trailing: cat.size.bytes, active: model.focus == cat.id,
                                                check: cat.checkState, onCheck: { model.toggleCategory(cat.id) },
-                                               tint: Module.junk.accent)
+                                               tint: model.module.accent)
                                     .onTapGesture { model.focus = cat.id }
                             }
                         }
@@ -114,6 +177,13 @@ struct JunkView: View {
                          note: Remover.prefersTrash ? "Moved to the Trash, so you can undo" : "Deleted permanently") {
                 if model.needsPermanentConfirm { confirmPermanent = true } else { model.clean() }
             }
+        }
+        .alert("Quit " + model.blockingApps.compactMap(\.localizedName).joined(separator: " and ") + " first?",
+               isPresented: Binding(get: { !model.blockingApps.isEmpty }, set: { if !$0 { model.blockingApps = [] } })) {
+            Button("Quit and Clean") { model.quitBlockingAppsAndClean() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Their data files can only be removed while they're closed. Open windows and tabs come back when you reopen them, if the app restores them.")
         }
         .alert("Delete permanently?", isPresented: $confirmPermanent) {
             Button("Clean", role: .destructive) { model.clean() }

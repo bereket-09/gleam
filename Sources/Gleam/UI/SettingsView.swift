@@ -3,6 +3,9 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("moveToTrash") private var moveToTrash = true
     @AppStorage("staleDays") private var staleDays = 30
+    @AppStorage(AppTrashWatcher.enabledKey) private var watchTrash = true
+    @AppStorage(SystemAlerts.diskKey) private var diskAlerts = true
+    @AppStorage(SystemAlerts.memoryKey) private var memoryAlerts = true
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
@@ -13,7 +16,15 @@ struct SettingsView: View {
                      ? "You can put things back from the Trash. Space is freed when you empty it."
                      : "Removed items are deleted for good and the space is freed right away.")
                     .font(.caption).foregroundStyle(.secondary)
-                Stepper("Treat node_modules as unused after \(staleDays) days", value: $staleDays, in: 7...365, step: 7)
+                Stepper("Treat project folders as unused after \(staleDays) days", value: $staleDays, in: 7...365, step: 7)
+            }
+            Section("Watch in the background") {
+                Toggle("Offer to remove leftovers of apps I drag to the Trash", isOn: $watchTrash)
+                    .onChange(of: watchTrash) { _, on in store.trashWatcher.setEnabled(on) }
+                Toggle("Warn me when the disk is almost full", isOn: $diskAlerts)
+                Toggle("Warn me when memory runs low, and say which app uses the most", isOn: $memoryAlerts)
+                Text("These run while Gleam is open, including from the menu bar. They wake only when something changes or every 30 seconds.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Permissions") {
                 HStack {
@@ -28,7 +39,7 @@ struct SettingsView: View {
             AISettingsSection()
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 640)
+        .frame(width: 580, height: 700)
         .onAppear { store.refreshPermissions() }
     }
 }

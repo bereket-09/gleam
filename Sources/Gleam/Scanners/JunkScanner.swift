@@ -7,6 +7,8 @@ struct JunkCategory: Identifiable {
     let icon: String
     var items: [FileItem] = []
     var permanent = false
+    /// The app that must be closed before these items can be removed.
+    var appBundleID: String? = nil
 
     var size: Int64 { items.reduce(0) { $0 + $1.size } }
     var selectedSize: Int64 { items.reduce(0) { $0 + ($1.selected ? $1.size : 0) } }

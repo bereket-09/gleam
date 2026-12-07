@@ -35,6 +35,7 @@ struct MenuBarView: View {
                 EmptyTrashButton()
             }
             .padding(10).glass(12)
+            MenuOrphans(watcher: store.trashWatcher) { open(.uninstaller) }
             HStack(spacing: 8) {
                 Button {
                     freeUpRAM()
@@ -81,6 +82,28 @@ struct MenuBarView: View {
             freeingRAM = false
             ramMessage = r.status == 0 ? "Freed \((before > after ? before - after : 0).bytes)" : "Cancelled"
             monitor.refresh()
+        }
+    }
+}
+
+/// "Slack left 300 MB behind" in the menu bar, for apps dragged to the Trash.
+private struct MenuOrphans: View {
+    @ObservedObject var watcher: AppTrashWatcher
+    let review: () -> Void
+
+    var body: some View {
+        ForEach(watcher.orphans.prefix(2)) { o in
+            HStack(spacing: 10) {
+                Image(systemName: "trash.circle.fill").font(.system(size: 22))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(o.name) left \(o.size.bytes) behind").font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                    Text("Its support files are still in ~/Library").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                }
+                Spacer()
+                Button("Review", action: review).buttonStyle(PillButtonStyle(compact: true))
+                Button("Remove") { watcher.remove(o.bundleID) }.buttonStyle(PillButtonStyle(prominent: true, compact: true))
+            }
+            .padding(10).glass(12)
         }
     }
 }

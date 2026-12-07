@@ -3,6 +3,7 @@ import AppKit
 
 struct RootView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ZStack {
@@ -25,6 +26,7 @@ struct RootView: View {
         .foregroundStyle(.white)
         .tint(.white)
         .animation(.easeInOut(duration: 0.3), value: store.module)
+        .onAppear { store.openMain = { [openWindow] in openWindow(id: "main") } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             store.refreshPermissions()
         }
@@ -36,8 +38,14 @@ struct RootView: View {
         case .smartCare:
             SmartCareView(model: store.smart, junk: store.junk, large: store.large, apps: store.apps, perf: store.perf)
         case .junk: JunkView(model: store.junk)
+        case .privacy: JunkView(model: store.privacy)
+        case .extensions: ExtensionsView(model: store.extensions)
         case .performance: PerformanceView(model: store.perf)
-        case .uninstaller: UninstallerView(model: store.apps)
+        case .uninstaller:
+            VStack(spacing: 0) {
+                OrphanBanner(watcher: store.trashWatcher)
+                UninstallerView(model: store.apps)
+            }
         case .spaceLens: SpaceLensView(model: store.lens)
         case .largeFiles: LargeFilesView(model: store.large)
         case .duplicates: DuplicatesView(model: store.dups)

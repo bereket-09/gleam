@@ -70,12 +70,15 @@ It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at
 | --- | --- |
 | **Smart Care** | Runs Cleanup, Speed, Applications and Clutter scans together, then cleans the junk with one click. |
 | **System Junk** | App caches, logs, developer caches (Homebrew, npm, pnpm, Yarn, pip, Bun, Gradle, Cargo, Go, CocoaPods, JetBrains), Xcode junk (DerivedData, device support, simulator caches), **unused `node_modules`**, Python virtual environments and Rust `target` folders of idle projects, old iPhone/iPad backups (never preselected) and `.ipsw` update files, Mail attachments, Trash. |
+| **Privacy** | Browsing history, cookies, visited links, address-bar suggestions and caches for Safari, Chrome, Arc, Brave, Edge, Vivaldi and Firefox (every profile), plus macOS recent-items lists. Only caches start selected; passwords, bookmarks, saved cards and open tabs are never touched. Asks to quit a browser before clearing its files. |
 | **Performance** | Live memory per app (an app plus all its helpers, like Force Quit), background processes such as dev servers with their command lines, RAM breakdown, swap and memory pressure, with Quit, Force Quit and Stop. Maintenance tasks (free RAM, flush DNS, reset Quick Look, rebuild Launch Services, reindex Spotlight, thin Time Machine snapshots), plus Docker cleanup when Docker, OrbStack or Colima is running: unused images, build cache and unused volumes, with the space each frees. Volumes hold data, so they're never preselected and ask before running. Turn launch agents and daemons on or off, or remove your own. |
 | **Uninstaller** | Every app with its size and when you last opened it. Uninstall removes the app plus its leftovers in `~/Library`; Reset removes only the leftovers. |
+| **Extensions** | Finder, Safari, Quick Look, Spotlight and share extensions apps installed, with an on/off switch each, plus settings panes, internet plug-ins, screen savers and input methods. |
 | **Space Lens** | A donut chart and size bars for any folder; click to drill in and remove things on the spot. |
 | **Large & Old Files** | Files over 50 MB / 100 MB / 500 MB / 1 GB, filtered by how long since you last used them and grouped by kind. |
 | **Duplicates** | Identical files, matched by size, then a quick hash of both ends, then a full SHA-256. The oldest copy is kept automatically. |
 | **Organizer** | Sorts the top of Downloads, Desktop or any folder into subfolders by file type or name, tidies loose folders, and moves old installers and archives to the Trash. Shows every move first, can undo it, and can run by itself when new files land. Optionally asks an AI model (Antigravity, Claude, or any OpenAI-compatible endpoint, local Ollama included) where unmatched files belong. |
+| **In the background** | Notices when you drag an app to the Trash yourself and offers to remove the files it left in `~/Library`. Warns when the disk is almost full, and when memory runs low it names the app using the most. Each can be turned off in Settings. |
 | **Menu bar** | CPU, memory, disk and battery rings, Trash size, Empty Trash, Free Up RAM. |
 
 ## Install
@@ -161,7 +164,7 @@ Sources/Gleam/
   App/        GleamApp (window, menu bar, settings), AppStore
   Core/       FileScan, Remover (the only code that deletes), Shell, SystemMonitor, Support, AI
   Scanners/   JunkScanner, LargeFileScanner, DuplicateFinder, AppScanner, LaunchItems, OrganizerEngine
-  Features/   one file per tool: model + view
+  Features/   one file per tool: model + view; Watchers (Trash, disk and memory alerts)
   UI/         Theme (per-tool colours), Components, RootView/Sidebar, MenuBarView, SettingsView
 scripts/      build-app.sh, make-signing-cert.sh, make-icon.swift
 docs/         screenshots
