@@ -23,6 +23,7 @@ It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at
 - **One-click Smart Care**: scans for junk, background items, unused apps and large files together, then cleans the junk with one button.
 - **Safe by default**: everything goes to the Trash, so you can undo it. Gleam refuses to touch protected folders and never looks inside your Photos or Music libraries.
 - **Built for developers**: it finds Xcode DerivedData, simulator caches, Homebrew/npm/pnpm/Yarn/pip/Cargo/Go/Gradle caches, and `node_modules` you haven't touched in a month.
+- **Organizer**: your own rules for keeping Downloads and Desktop tidy. Preview, undo, and an optional automatic mode that sorts new files as they arrive.
 - **Light**: about 35 MB of memory and about 0% CPU when idle. Nothing animates unless a scan is running.
 - **One look per tool**: each tool has its own colour gradient, a glass orb and a round action button.
 
@@ -74,6 +75,7 @@ It clears junk, uninstalls apps cleanly, maps your disk and finds duplicates, at
 | **Space Lens** | A donut chart and size bars for any folder; click to drill in and remove things on the spot. |
 | **Large & Old Files** | Files over 50 MB / 100 MB / 500 MB / 1 GB, filtered by how long since you last used them and grouped by kind. |
 | **Duplicates** | Identical files, matched by size, then a quick hash of both ends, then a full SHA-256. The oldest copy is kept automatically. |
+| **Organizer** | Sorts the top of Downloads, Desktop or any folder into subfolders by file type or name, tidies loose folders, and moves old installers and archives to the Trash. Shows every move first, can undo it, and can run by itself when new files land. |
 | **Menu bar** | CPU, memory, disk and battery rings, Trash size, Empty Trash, Free Up RAM. |
 
 ## Install
@@ -104,6 +106,17 @@ macOS ties privacy permissions to an app's code signature. An ad-hoc signed buil
 
 `scripts/make-signing-cert.sh` creates a self-signed **Gleam Local Signing** certificate in your login keychain, once. `build-app.sh` signs every build with it, so the signature stays the same and the permission sticks. If the certificate is missing, the build falls back to ad-hoc signing and prints a warning.
 
+## Organizer
+
+Rules live in `~/Library/Application Support/Gleam/organizer.json`, and you edit them in the app. Each rule looks at the top level of one folder and says which items it picks (file types, a name prefix, files or folders, older than N days) and what happens to them (move to a folder, or move to the Trash). The first rule that fits an item wins.
+
+- **Preview first.** The Organizer lists every item, the rule that matched it, and where it will go. Nothing moves until you click Organize, and Undo puts it all back, including anything sent to the Trash.
+- **Automatic mode** is off by default and set per folder. When it's on, Gleam watches that folder while it runs (kqueue, no polling). It waits until a file has been quiet for 10 seconds, so downloads in progress are left alone, and posts one notification per run.
+- **Safe moves.** Names never clash: an existing `report.pdf` turns the new one into `report (1).pdf`. Partial downloads (`.crdownload`, `.part`, `.download`) and folders that other rules sort into are skipped. Moves stay inside your home folder and follow the same protected-folder rules as deleting.
+- The starting rules sort Downloads into Images, Documents, Books, Data, Code, Design, Archives, Installers, Audio, Video and Folders. They also file Desktop screenshots into `~/Pictures/Screenshots`, and trash installers after 30 days and archives after 60.
+
+If an older `organize` LaunchAgent (`com.user.organize`) is running, the Organizer offers to turn it off, so the two don't sort the same folders. Its files are kept.
+
 ## Safety
 
 - Everything goes **to the Trash** by default, so you can undo it. Settings has a switch for permanent deletion, and permanent deletes always ask first.
@@ -130,7 +143,7 @@ For a quick debug run without making an app bundle: `swift run`.
 Sources/Gleam/
   App/        GleamApp (window, menu bar, settings), AppStore
   Core/       FileScan, Remover (the only code that deletes), Shell, SystemMonitor, Support
-  Scanners/   JunkScanner, LargeFileScanner, DuplicateFinder, AppScanner, LaunchItems
+  Scanners/   JunkScanner, LargeFileScanner, DuplicateFinder, AppScanner, LaunchItems, OrganizerEngine
   Features/   one file per tool: model + view
   UI/         Theme (per-tool colours), Components, RootView/Sidebar, MenuBarView, SettingsView
 scripts/      build-app.sh, make-signing-cert.sh, make-icon.swift

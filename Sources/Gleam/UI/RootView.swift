@@ -41,6 +41,7 @@ struct RootView: View {
         case .spaceLens: SpaceLensView(model: store.lens)
         case .largeFiles: LargeFilesView(model: store.large)
         case .duplicates: DuplicatesView(model: store.dups)
+        case .organizer: OrganizerView(model: store.organizer)
         }
     }
 }

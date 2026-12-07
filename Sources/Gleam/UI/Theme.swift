@@ -19,7 +19,7 @@ struct Feature: Identifiable {
 
 /// Each tool gets its own colour world, like the rooms of a house.
 enum Module: String, CaseIterable, Identifiable {
-    case smartCare, junk, performance, uninstaller, spaceLens, largeFiles, duplicates
+    case smartCare, junk, performance, uninstaller, spaceLens, largeFiles, duplicates, organizer
 
     var id: String { rawValue }
 
@@ -32,6 +32,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .spaceLens: "Space Lens"
         case .largeFiles: "Large & Old Files"
         case .duplicates: "Duplicates"
+        case .organizer: "Organizer"
         }
     }
 
@@ -41,7 +42,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .junk: "Cleanup"
         case .performance: "Speed"
         case .uninstaller: "Applications"
-        case .spaceLens, .largeFiles, .duplicates: "Files"
+        case .spaceLens, .largeFiles, .duplicates, .organizer: "Files"
         }
     }
 
@@ -54,6 +55,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .spaceLens: "circle.hexagongrid.fill"
         case .largeFiles: "archivebox.fill"
         case .duplicates: "doc.on.doc.fill"
+        case .organizer: "tray.2.fill"
         }
     }
 
@@ -66,6 +68,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .spaceLens: "See what takes up space, folder by folder, and clear it out on the spot."
         case .largeFiles: "Find the big and forgotten files hiding in your home folder."
         case .duplicates: "Find identical copies of files and keep just one."
+        case .organizer: "Keep Downloads and Desktop tidy by sorting files into folders by kind."
         }
     }
 
@@ -107,6 +110,11 @@ enum Module: String, CaseIterable, Identifiable {
             Feature(icon: "checklist", title: "Smart selection", detail: "Keeps the oldest copy automatically"),
             Feature(icon: "folder.badge.plus", title: "Your folders", detail: "Downloads, Documents, Desktop or any other"),
         ]
+        case .organizer: [
+            Feature(icon: "list.bullet.rectangle", title: "Your rules", detail: "File types to folders, old installers to the Trash"),
+            Feature(icon: "eye", title: "Preview first", detail: "See every move before it happens, and undo it"),
+            Feature(icon: "bolt", title: "Automatic if you like", detail: "Sorts new files as they land"),
+        ]
         }
     }
 
@@ -119,6 +127,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .spaceLens: [Color(hex: 0x170940), Color(hex: 0x431B86), Color(hex: 0x7C50D2)]
         case .largeFiles: [Color(hex: 0x33092A), Color(hex: 0x741652), Color(hex: 0xBB3782)]
         case .duplicates: [Color(hex: 0x062636), Color(hex: 0x0F536D), Color(hex: 0x1C90A2)]
+        case .organizer: [Color(hex: 0x221905), Color(hex: 0x5E4710), Color(hex: 0xA9862A)]
         }
     }
 
@@ -131,6 +140,7 @@ enum Module: String, CaseIterable, Identifiable {
         case .spaceLens: Color(hex: 0xB79BFF)
         case .largeFiles: Color(hex: 0xFF7AC1)
         case .duplicates: Color(hex: 0x6EE6F0)
+        case .organizer: Color(hex: 0xFFD978)
         }
     }
 }

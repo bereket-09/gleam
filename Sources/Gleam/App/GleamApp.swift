@@ -59,6 +59,7 @@ final class AppStore: ObservableObject {
     let dups: DuplicatesModel
     let perf: PerformanceModel
     let smart: SmartCareModel
+    let organizer: OrganizerModel
 
     init() {
         junk = JunkModel()
@@ -68,6 +69,7 @@ final class AppStore: ObservableObject {
         dups = DuplicatesModel()
         perf = PerformanceModel()
         smart = SmartCareModel(junk: junk, large: large, apps: apps, perf: perf)
+        organizer = OrganizerModel()
     }
 
     func refreshPermissions() { hasFullDiskAccess = Permissions.hasFullDiskAccess }
