@@ -20,6 +20,7 @@ final class SpaceLensModel: ObservableObject {
     @Published var error: String?
     private var cache: [URL: [LensEntry]] = [:]
     private var token: CancelToken?
+    private var sortScheduled = false
 
     var current: URL { trail.last ?? FileScan.home }
     var total: Int64 { entries.reduce(0) { $0 + ($1.size ?? 0) } }
@@ -67,6 +68,7 @@ final class SpaceLensModel: ObservableObject {
 
     private func load(_ dir: URL) {
         token?.cancel()
+        sortScheduled = false
         hovered = nil
         if let cached = cache[dir] {
             entries = cached
@@ -98,10 +100,25 @@ final class SpaceLensModel: ObservableObject {
         if let i = entries.firstIndex(where: { $0.url == url }) { entries[i].size = size }
         pending -= 1
         if pending == 0 {
-            withAnimation(.spring(response: 0.45)) {
-                entries.sort { ($0.size ?? 0) > ($1.size ?? 0) }
-            }
+            sortScheduled = false
+            sortBySize()
             remember(dir, entries)
+        } else if !sortScheduled {
+            // Re-sort as sizes arrive, at most about three times a second,
+            // so one slow folder doesn't leave the whole list unsorted.
+            sortScheduled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self, self.sortScheduled, !t.isCancelled, self.current == dir else { return }
+                self.sortScheduled = false
+                self.sortBySize()
+            }
+        }
+    }
+
+    /// Biggest first; items still being measured go to the bottom.
+    private func sortBySize() {
+        withAnimation(.spring(response: 0.45)) {
+            entries.sort { ($0.size ?? -1) > ($1.size ?? -1) }
         }
     }
 
